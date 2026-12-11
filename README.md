@@ -597,8 +597,10 @@ The Week 2 implementation demonstrates the integration of the Rust FUSE write pa
 
 ---
 
-ks-1-4-Batch-22)
-  week -3 progress 
+
+ 
+  ##  WEEK-3  
+  
   ## Day 1 – QuantumVault Container Format Implementation
 
 ### Objective
@@ -657,8 +659,6 @@ Develop the initial file-container structure for QuantumVault to organize encryp
 
 ### Commit Information
 
-- **Commit:** `Day 1: Add QuantumVault container format and tests`
-- **Commit ID:** `7fe9a71`
 
 ### Day 1 Outcome
 
