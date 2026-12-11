@@ -599,7 +599,8 @@ The Week 2 implementation demonstrates the integration of the Rust FUSE write pa
 
 
  
-  ##  WEEK-3  
+  ##  WEEK - 3 PROGRESS 
+  
   
   ## Day 1 – QuantumVault Container Format Implementation
 
