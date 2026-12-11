@@ -597,9 +597,74 @@ The Week 2 implementation demonstrates the integration of the Rust FUSE write pa
 
 ---
 
-## Repository
+ks-1-4-Batch-22)
+  week -3 progress 
+  ## Day 1 – QuantumVault Container Format Implementation
 
-[QuantumVault — GitHub repository](https://github.com/vtu23484-cmd/2nd-Months-Cyber-Security-Project-Progress-Report-Weeks-1-4-Batch-22)
+### Objective
+Develop the initial file-container structure for QuantumVault to organize encrypted file data and prepare for future post-quantum encryption integration.
+
+### Work Completed
+
+1. **Defined the Container Header**
+   - Added a 32-byte container header.
+   - Defined the magic identifier `QVAULT1`.
+   - Added format version and algorithm identification fields.
+   - Defined fields for KEM ciphertext length, nonce length, authentication tag length, and payload length.
+
+2. **Implemented Header Serialization**
+   - Added `qv_build_header()` in `src/pqc_engine.c`.
+   - Implemented big-endian serialization for header values.
+   - Initialized the header and populated its fields with the appropriate values.
+
+3. **Updated the Encryption Output Structure**
+   - Modified `qv_encrypt_buffer()` to generate the following container layout:
+
+   ```text
+   [32-byte Header]
+   [ML-KEM-768 Ciphertext]
+   [Encrypted Payload]
+   ```
+
+   - Integrated the container header with the existing ML-KEM-768 encapsulation workflow.
+   - The current payload transformation still uses experimental XOR logic and is not production-grade encryption.
+
+4. **Fixed Key Generation Memory Management**
+   - Improved `qv_generate_keypair()`.
+   - Stored key-length values before freeing the cryptographic algorithm structure.
+   - Corrected a potential use-after-free issue.
+
+5. **Created Container Tests**
+   - Added `tests/test_header.c` to verify header fields and serialization.
+   - Added `tests/test_container.c` to verify container structure, header information, and ciphertext boundaries.
+
+### Validation and Testing
+
+- Successfully compiled the C cryptographic library.
+- Successfully built the Rust FUSE frontend.
+- Verified all 32-byte header fields.
+- Verified container size and section boundaries.
+- Confirmed that all container structure tests passed.
+
+### Files Modified
+
+| File | Changes |
+|---|---|
+| `src/pqc_engine.c` | Header serialization, container integration, memory-management fix |
+| `src/pqc_engine.h` | Container constants, offsets and function declaration |
+| `tests/test_header.c` | Header validation tests |
+| `tests/test_container.c` | Container structure tests |
+
+### Commit Information
+
+- **Commit:** `Day 1: Add QuantumVault container format and tests`
+- **Commit ID:** `7fe9a71`
+
+### Day 1 Outcome
+
+The initial QuantumVault container format has been implemented and validated through structural tests. This establishes the foundation for the next development phase: implementing ML-KEM-768 decapsulation and integrating authenticated encryption using AES-256-GCM.
+
+**Note:** The current implementation is experimental. AES-256-GCM, authenticated payload encryption, and complete file decryption are not yet implemented.
 
 ## Disclaimer
 
