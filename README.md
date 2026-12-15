@@ -757,6 +757,223 @@ Planned activities:
 
 **Security note:** QuantumVault's current file payload still uses experimental XOR processing. ML-KEM decapsulation is implemented, but secure authenticated file encryption is not yet complete.
 
+# QuantumVault – Day 3: AES-256-GCM Authenticated Encryption
+
+## 1. Overview
+
+Day 3 focuses on implementing authenticated encryption in the QuantumVault Post-Quantum Secure File Storage System.
+
+The implementation upgrades the QuantumVault container format to Version 2 and integrates:
+
+- **ML-KEM-768** for post-quantum key encapsulation.
+- **HKDF-SHA-256** for secure AES key derivation.
+- **AES-256-GCM** for authenticated encryption and decryption.
+- **OpenSSL 3.x** for cryptographic operations.
+- **liboqs** for ML-KEM-768 implementation.
+
+This hybrid encryption approach combines post-quantum key establishment with authenticated symmetric encryption.
+
+## 2. Day 3 Objectives
+
+1. Implement AES-256-GCM encryption.
+2. Derive AES encryption keys using HKDF-SHA-256.
+3. Generate secure random salts and nonces.
+4. Implement authenticated decryption.
+5. Detect ciphertext and authentication-tag tampering.
+6. Upgrade the container format from Version 1 to Version 2.
+7. Test encryption, decryption, and container integrity.
+
+## 3. Cryptographic Architecture
+
+QuantumVault uses the following encryption workflow:
+
+**Encryption:**
+
+1. Generate an ML-KEM-768 encapsulation using the recipient's public key.
+2. Generate a random 32-byte HKDF salt.
+3. Generate a random 12-byte AES-GCM nonce.
+4. Derive a 256-bit AES key using HKDF-SHA-256.
+5. Encrypt the plaintext using AES-256-GCM.
+6. Generate a 16-byte authentication tag.
+7. Store all required components in the Version 2 container.
+
+**Decryption:**
+
+1. Validate the container header and section lengths.
+2. Extract the ML-KEM ciphertext, salt, nonce, encrypted payload, and authentication tag.
+3. Decapsulate the ML-KEM ciphertext using the recipient's secret key.
+4. Derive the AES-256 key using HKDF-SHA-256.
+5. Authenticate and decrypt using AES-256-GCM.
+6. Return plaintext only after successful authentication.
+
+## 4. Version 2 Container Format
+
+The new container structure is:
+
+```text
++----------------------------------+
+| Header                 32 bytes  |
++----------------------------------+
+| ML-KEM-768 Ciphertext 1088 bytes |
++----------------------------------+
+| HKDF Salt              32 bytes  |
++----------------------------------+
+| AES-GCM Nonce          12 bytes  |
++----------------------------------+
+| Encrypted Payload    Variable    |
++----------------------------------+
+| Authentication Tag    16 bytes   |
++----------------------------------+
+```
+
+The header, KEM ciphertext, salt, and nonce are authenticated as Additional Authenticated Data (AAD).
+
+**Total container size:**
+
+32 + 1088 + 32 + 12 + Payload Length + 16 bytes.
+
+## 5. Implementation Files
+
+| File | Description |
+|---|---|
+| `Makefile` | Build configuration and test targets |
+| `src/pqc_engine.c` | ML-KEM, HKDF, AES-GCM encryption and decryption implementation |
+| `src/pqc_engine.h` | Public API and Version 2 container definitions |
+| `tests/test_container.c` | Version 2 container structure validation |
+| `tests/test_gcm.c` | AES-GCM encryption, decryption, and tampering tests |
+
+The decryption function is exposed through the C API as `qv_decrypt_buffer()`.
+
+## 6. Testing and Verification
+
+The following tests were executed:
+
+### Test 1: ML-KEM-768 Verification
+- Generated an ML-KEM-768 keypair.
+- Encapsulated a shared secret.
+- Decapsulated the shared secret.
+- Verified that both shared secrets matched.
+
+**Result: PASS**
+
+### Test 2: ML-KEM Ciphertext Tampering
+- Modified the KEM ciphertext.
+- Performed decapsulation.
+- Verified implicit rejection behaviour through the changed shared secret.
+
+**Result: PASS**
+
+### Test 3: AES-256-GCM Encryption and Decryption
+- Generated an ML-KEM keypair.
+- Encrypted a plaintext message.
+- Decrypted the generated container.
+- Compared the decrypted plaintext with the original.
+
+**Result: PASS**
+
+### Test 4: Ciphertext Tampering
+- Modified an encrypted payload byte.
+- Attempted decryption.
+- Verified that authentication failed.
+
+**Result: PASS**
+
+### Test 5: Authentication Tag Tampering
+- Modified the GCM authentication tag.
+- Attempted decryption.
+- Verified that authentication failed.
+
+**Result: PASS**
+
+### Test 6: Container Structure Validation
+- Verified the 32-byte header.
+- Verified the KEM ciphertext length.
+- Verified nonce and tag lengths.
+- Verified total container size and section boundaries.
+
+**Result: PASS**
+
+### Test 7: Rust FUSE Build
+- Executed the Cargo build.
+- Verified successful compilation of the Rust FUSE project.
+
+**Result: PASS**
+
+## 7. Build and Execution
+
+Build the C cryptographic library:
+
+```bash
+make build/libpqc_engine.so
+```
+
+Run the AES-GCM tests:
+
+```bash
+make test-gcm
+```
+
+Run ML-KEM verification:
+
+```bash
+make test-mlkem
+```
+
+Run the ML-KEM tampering test:
+
+```bash
+make test-tamper
+```
+
+Run the decapsulation test:
+
+```bash
+make test-decapsulation
+```
+
+Build the Rust FUSE project:
+
+```bash
+make all
+```
+
+Run the container test:
+
+```bash
+./build/test_container
+```
+
+## 8. Security Considerations
+
+- AES-256-GCM provides confidentiality and authentication.
+- A fresh random nonce must be used for every encryption operation under a given AES key.
+- HKDF-SHA-256 derives the symmetric encryption key from the ML-KEM shared secret.
+- Modified ciphertext or authentication tags must cause decryption failure.
+- Secret keys must be stored securely.
+- Unauthenticated plaintext must never be returned to the application.
+
+Further security review and integration testing are required before production deployment.
+
+## 9. Current Limitations and Future Work
+
+- Integrate the decryption API into the Rust FUSE interface.
+- Implement complete encrypted file read and write workflows.
+- Improve error handling and secure memory management.
+- Perform additional malformed-container and negative testing.
+- Conduct security audits and performance evaluation.
+
+## 10. Day 3 Conclusion
+
+Day 3 successfully introduced AES-256-GCM authenticated encryption into QuantumVault.
+
+The system now supports a hybrid post-quantum encryption pipeline using ML-KEM-768, HKDF-SHA-256, and AES-256-GCM.
+
+The Version 2 container format provides authenticated encryption, and the implemented tests verified successful encryption and decryption, as well as rejection of modified ciphertext and authentication tags.
+
+**Git commit:** `7242dbe`
+
+**Commit message:** Day 3: Add AES-256-GCM authenticated encryption
+
 ## Repository
 
 [QuantumVault — GitHub repository](https://github.com/vtu23484-cmd/2nd-Months-Cyber-Security-Project-Progress-Report-Weeks-1-4-Batch-22)
