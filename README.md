@@ -978,6 +978,125 @@ The Version 2 container format provides authenticated encryption, and the implem
 
 [QuantumVault — GitHub repository](https://github.com/vtu23484-cmd/2nd-Months-Cyber-Security-Project-Progress-Report-Weeks-1-4-Batch-22)
 
+# QuantumVault – Daily Implementation Report
+## Date: 16 December 2026
+
+### 1. Today's Implementation
+
+Today's development focused on implementing and testing **ML-DSA-65 (Module-Lattice-Based Digital Signature Algorithm)** for the QuantumVault Post-Quantum Secure File Storage System.
+
+ML-DSA-65 is the standardized successor to CRYSTALS-Dilithium-3 and provides digital signatures for authentication and integrity verification.
+
+### 2. Files Implemented or Modified
+
+| File | Implementation |
+|---|---|
+| `src/pqc_engine.c` | Implemented ML-DSA-65 key generation, digital signing and signature verification. |
+| `src/pqc_engine.h` | Added function declarations for signature key generation, signing and verification. |
+| `tests/test_signature.c` | Created a dedicated test program for signature generation, verification and tampering detection. |
+
+### 3. Functions Implemented
+
+The following C functions were added:
+
+- `qv_generate_signature_keypair()` – Generates an ML-DSA-65 public and private key pair.
+- `qv_sign_buffer()` – Generates a digital signature for input data.
+- `qv_verify_buffer()` – Verifies a digital signature against the original message.
+
+### 4. ML-DSA-65 Cryptographic Parameters
+
+| Parameter | Size |
+|---|---:|
+| Public key | 1,952 bytes |
+| Secret key | 4,032 bytes |
+| Digital signature | 3,309 bytes |
+
+Implementation uses the `liboqs` library (version 0.18.0-dev).
+
+### 5. Testing and Verification
+
+The following tests were successfully executed:
+
+1. ML-DSA-65 key pair generation.
+2. Digital signature generation.
+3. Verification of the original message.
+4. Rejection of a modified message.
+5. Rejection of a modified digital signature.
+
+**Test result: ALL ML-DSA-65 SIGNATURE TESTS PASSED!**
+
+The test confirmed that valid messages are accepted and modified messages or signatures are rejected.
+
+### 6. Build and Test Commands
+
+Compile the cryptographic library:
+
+```bash
+make build/libpqc_engine.so
+```
+
+Compile the signature test:
+
+```bash
+gcc -O2 -Wall -Wextra -I src tests/test_signature.c \
+    -Lbuild -lpqc_engine -loqs -lcrypto \
+    -Wl,-rpath,'$ORIGIN' \
+    -o build/test_signature
+```
+
+Run the test:
+
+```bash
+./build/test_signature
+```
+
+### 7. Security Considerations
+
+- ML-DSA-65 uses separate public and secret signing keys.
+- Secret signing keys must be protected with restrictive file permissions.
+- Signature verification must succeed before accepting signed data as authentic.
+- The signing and verification functions are currently tested independently.
+- Integration with encrypted QVAULT2 containers and the Rust FUSE filesystem remains future work.
+
+### 8. Current Project Progress
+
+| Component | Status |
+|---|---|
+| ML-KEM-768 key encapsulation | Implemented |
+| HKDF-SHA256 key derivation | Implemented |
+| AES-256-GCM encryption/decryption | Implemented |
+| QVAULT2 container format | Implemented |
+| Rust/C FFI integration | Basic integration implemented |
+| FUSE transparent encryption/decryption | Tested |
+| ML-DSA-65 key generation | Implemented and tested |
+| ML-DSA-65 digital signing | Implemented and tested |
+| ML-DSA-65 signature verification | Implemented and tested |
+| Signature integration into FUSE | Pending |
+
+### 9. Next Development Plan – 17 December 2026
+
+The next implementation stage will integrate ML-DSA-65 digital signatures into the existing encrypted file storage workflow.
+
+Planned activities:
+
+1. Sign complete encrypted QVAULT2 containers.
+2. Verify container signatures before decryption.
+3. Integrate signature functions through Rust/C FFI.
+4. Update FUSE read and write operations.
+5. Test modified and corrupted encrypted containers.
+6. Add integrated signature test targets to the Makefile.
+
+### 10. Conclusion
+
+On 16 December 2026, ML-DSA-65 digital signature functionality was successfully implemented and independently tested in QuantumVault.
+
+The implementation establishes the foundation for authenticated encrypted file storage. The next stage will combine post-quantum encryption and digital signatures into the existing FUSE-based storage system.
+
+**Project:** QuantumVault – Post-Quantum Secure File Storage System  
+**Implementation Date:** 16 December 2026  
+**Status:** ML-DSA-65 standalone implementation and tests completed.
+
+
 ## Disclaimer
 
 This repository is intended for academic learning and demonstration. The current implementation is experimental and must not be used to protect real-world sensitive data.
