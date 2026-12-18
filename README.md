@@ -952,3 +952,247 @@ The implementation establishes the foundation for authenticated encrypted file s
 **Implementation Date:** 16 December 2026  
 **Status:** ML-DSA-65 standalone implementation and tests completed.
 
+
+# QuantumVault – Post-Quantum Secure File Storage System
+
+## Project Overview
+
+QuantumVault is a post-quantum secure file storage system developed using C and Rust. It provides transparent file encryption and decryption through a FUSE-based virtual filesystem.
+
+The project integrates post-quantum cryptographic algorithms with authenticated encryption and digital signatures to protect stored files against unauthorized access and tampering.
+
+The main objective is to develop a secure file storage architecture designed to withstand potential threats from future quantum computers.
+
+## Technologies Used
+
+- **Programming Languages:** C, Rust
+- **Cryptographic Library:** Open Quantum Safe (liboqs)
+- **Encryption Library:** OpenSSL
+- **Filesystem Interface:** FUSE
+- **Build Tools:** GCC, Cargo, Make
+- **Operating System:** Ubuntu Linux
+
+## Cryptographic Algorithms
+
+| Algorithm | Purpose |
+|---|---|
+| ML-KEM-768 | Post-quantum key encapsulation |
+| AES-256-GCM | Authenticated file encryption |
+| HKDF-SHA256 | Cryptographic key derivation |
+| ML-DSA-65 | Post-quantum digital signatures |
+
+## System Architecture
+
+QuantumVault uses a layered cryptographic architecture:
+
+1. ML-KEM-768 establishes shared secret material.
+2. HKDF-SHA256 derives an AES-256 encryption key.
+3. AES-256-GCM encrypts file contents and provides authentication.
+4. ML-DSA-65 signs the encrypted container.
+5. During file access, the digital signature is verified before decryption.
+
+## Implemented Features
+
+### Week 1 – Initial Development
+
+- Set up the Ubuntu development environment.
+- Installed and configured liboqs.
+- Implemented ML-KEM-768 key generation.
+- Tested key encapsulation and decapsulation.
+- Created the initial Rust FUSE filesystem.
+- Implemented basic filesystem mounting and file access.
+
+### Week 2 – Encryption and Decryption
+
+- Integrated C cryptographic functions with Rust using FFI.
+- Implemented transparent file encryption through FUSE.
+- Implemented transparent file decryption during file reads.
+- Developed the QVAULT2 encrypted container format.
+- Integrated AES-256-GCM authenticated encryption.
+- Integrated HKDF-SHA256 key derivation.
+- Tested encryption and decryption roundtrips.
+- Verified that backing storage contains encrypted data rather than plaintext.
+
+### Week 3 – Post-Quantum Digital Signatures
+
+- Integrated ML-DSA-65 digital signatures.
+- Implemented signature key-pair generation.
+- Implemented encrypted-container signing.
+- Integrated signing and verification through Rust FFI.
+- Updated FUSE write operations to sign encrypted containers.
+- Updated FUSE read operations to verify signatures before decryption.
+- Introduced the signed bundle format using the `QVSIG001` magic identifier.
+- Implemented tamper-detection testing.
+
+**Week 3 Security Test Results:**
+
+- Successfully generated ML-DSA-65 signing keys.
+- Successfully signed encrypted file containers.
+- Successfully verified original signatures.
+- Modified a signature byte to simulate tampering.
+- Confirmed that FUSE rejected the tampered file with an I/O error.
+- Confirmed that ML-DSA signature verification failed.
+- Restored the original encrypted file and successfully decrypted it.
+
+## Encrypted Container Format
+
+The QVAULT2 encrypted container contains:
+
+```text
+HEADER
+KEM_CIPHERTEXT
+HKDF_SALT
+AES_GCM_NONCE
+CIPHERTEXT
+GCM_AUTHENTICATION_TAG
+```
+
+The signed bundle format contains:
+
+```text
+SIGNED_MAGIC (QVSIG001)
+SIGNATURE_LENGTH
+ML-DSA-65_SIGNATURE
+QVAULT2_ENCRYPTED_CONTAINER
+```
+
+The digital signature covers the encrypted container. Signature verification takes place before decryption.
+
+## Project Directory Structure
+
+```text
+QuantumVault/
+│
+├── build/
+│
+├── src/
+│   ├── pqc_engine.c
+│   ├── pqc_engine.h
+│   │
+│   └── quantumvault_fuse/
+│       ├── Cargo.toml
+│       └── src/
+│           ├── main.rs
+│           └── ffi.rs
+│
+├── tests/
+│   ├── test_container.c
+│   ├── test_gcm.c
+│   └── test_signature.c
+│
+├── vault_keys/
+│   ├── public.key
+│   ├── secret.key
+│   ├── sign_public.key
+│   └── sign_secret.key
+│
+├── vault_storage/
+│
+├── Makefile
+└── README.md
+```
+
+## Running QuantumVault
+
+### 1. Build the C cryptographic library
+
+From the project root:
+
+```bash
+make
+```
+
+### 2. Build the Rust FUSE application
+
+```bash
+cd src/quantumvault_fuse
+cargo build
+```
+
+### 3. Create the mount directory
+
+```bash
+mkdir -p ~/quantumvault_mount
+```
+
+### 4. Start QuantumVault
+
+From `src/quantumvault_fuse`:
+
+```bash
+LD_LIBRARY_PATH="$PWD/../../build:/usr/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" cargo run -- ~/quantumvault_mount
+```
+
+### 5. Test file encryption and decryption
+
+Open another terminal:
+
+```bash
+echo "QuantumVault security test" > ~/quantumvault_mount/test.txt
+```
+
+Read the file:
+
+```bash
+cat ~/quantumvault_mount/test.txt
+```
+
+The original plaintext should be returned through the mounted filesystem.
+
+### 6. Verify encrypted backing storage
+
+From the project root:
+
+```bash
+ls -lh vault_storage/
+```
+
+Inspect the signed bundle:
+
+```bash
+xxd -l 32 vault_storage/test.txt.qvault
+```
+
+The signed bundle should begin with the `QVSIG001` identifier.
+
+## Current Project Status
+
+| Development Phase | Status |
+|---|---|
+| Week 1 – Environment and ML-KEM | Completed |
+| Week 2 – Encryption and FUSE integration | Completed |
+| Week 3 – ML-DSA signatures and tamper detection | Completed |
+| Week 4 – Memory security and CLI development | Pending |
+
+## Future Enhancements – Week 4
+
+- Implement secure memory locking using `mlock`.
+- Implement secure memory clearing using `explicit_bzero` or an equivalent.
+- Improve cryptographic key handling and permissions.
+- Develop a QuantumVault initialization CLI.
+- Introduce a master-password-based vault setup workflow.
+- Improve error handling and filesystem reliability.
+
+## Current Limitations
+
+- The in-memory file index is not reconstructed after remounting.
+- File path sanitization requires further improvement.
+- File writes currently use whole-file encryption and rewriting.
+- Atomic backing-file updates are not yet implemented.
+- Files created with the previous unsigned container format require migration or separate handling.
+
+## Security Considerations
+
+QuantumVault is an academic development project and is not yet production-ready.
+
+Its current implementation demonstrates post-quantum key encapsulation, authenticated encryption, digital signatures, and tamper detection. Additional security hardening, filesystem reliability improvements, and independent security review are required before production deployment.
+
+## Project Goal
+
+The long-term goal of QuantumVault is to build a reliable post-quantum secure storage system that protects sensitive files using modern cryptographic standards and transparent filesystem integration.
+
+**Project:** QuantumVault – Post-Quantum Secure File Storage System
+
+**Development Environment:** Ubuntu Linux
+
+**Core Technologies:** C, Rust, FUSE, liboqs, OpenSSL
