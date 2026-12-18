@@ -1100,3 +1100,27 @@ The implementation establishes the foundation for authenticated encrypted file s
 ## Disclaimer
 
 This repository is intended for academic learning and demonstration. The current implementation is experimental and must not be used to protect real-world sensitive data.
+
+22$ git status --short
+ M Makefile
+ M README.md
+ M src/pqc_engine.c
+ M src/pqc_engine.h
+ M src/quantumvault_fuse/src/ffi.rs
+ M src/quantumvault_fuse/src/main.rs
+?? Makefile.day2.backup
+?? backups_pqc_engine.c
+?? backups_pqc_engine.h
+?? src/pqc_engine.c.save
+?? src/pqc_engine.day2.backup
+?? src/pqc_engine.hes
+?? src/quantumvault_fuse/src/ffi.rs.backup
+?? src/quantumvault_fuse/src/main.rs.before_mldsa
+?? src/quantumvault_fuse/src/main.rs.before_read_verification
+?? src/quantumvault_fuse/src/main.rs.before_signature_integration
+?? src/quantumvault_fuse/src/main.rs.before_signature_key_init
+?? src/quantumvault_fuse/src/main.rs.before_write_signing
+?? src/quantumvault_fuse/src/main.rs.day3.backup
+?? tests/test_signature.c
+?? tests/test_signature.c.backup
+laksh@Lakshman:~/2nd-Months-Cyber-Security-Project-Progress-Report-Weeks-1-4-Batch-22$
