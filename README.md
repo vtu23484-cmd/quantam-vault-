@@ -1286,5 +1286,40 @@ The current development phase has achieved the following:
 **Overall Status:** Week 4 core implementation and planned integration testing completed. Additional security auditing and production hardening remain.
 The planned core implementation and integration tests for this development phase are complete. Further security auditing, error-handling improvements, and production hardening remain future work.
 
+
+# Week 4 Progress – Day 7
+## Error Handling and Input Validation
+
+### 1. Work Overview
+
+Focused on improving QuantumVault's error handling and validating input data across the cryptographic engine and Rust FUSE integration.
+
+### 2. Development Activities
+
+- Reviewed input validation in the C cryptographic functions.
+- Checked handling of invalid and incomplete encrypted containers.
+- Reviewed signed-container header and signature-length validation.
+- Examined error propagation between C functions and Rust FFI.
+- Checked how FUSE handles failed signature verification and decryption operations.
+
+### 3. Security Validation
+
+Focused on preventing malformed input from causing unexpected behavior.
+
+Test cases to validate:
+
+- Invalid container magic values.
+- Truncated encrypted containers.
+- Missing or empty signatures.
+- Invalid signature lengths.
+- Incorrect key-file lengths.
+
+### 4. Expected Outcome
+
+Improve the reliability of QuantumVault when processing invalid or corrupted encrypted data.
+
+### 5. Next Steps
+
+Continue testing file recovery, malformed containers, and cryptographic error handling.
 ## Disclaimer
 
