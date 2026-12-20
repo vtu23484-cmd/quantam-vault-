@@ -1183,6 +1183,107 @@ Both completed successfully.
 
 Today's work strengthened QuantumVault's key-file permissions, digital signature verification, and FUSE integration. Controlled tampering tests demonstrated that modified signed containers are rejected before decryption.
 
+
+# Week 4 Progress – QuantumVault
+## Day 6: Security Hardening and Final Integration Testing
+
+### 1. Work Overview
+
+Today's development focused on strengthening the security of QuantumVault and validating the integration between the C-based post-quantum cryptographic engine and the Rust-based FUSE filesystem.
+
+The main focus was private-key access restrictions, ML-DSA-65 signature verification, signed-container validation, and tamper-detection testing.
+
+### 2. Security Improvements
+
+- Applied restrictive file permissions to cryptographic private keys.
+- Set ML-KEM and ML-DSA private-key files to permission `600`.
+- Kept public-key files at permission `644`.
+- Reviewed the Rust-to-C FFI integration for digital signature verification.
+- Ensured that signed encrypted containers are verified before decryption.
+
+### 3. Signed Container Validation
+
+Validated the `QVSIG001` signed-container format, which includes:
+
+- Signed-container magic identifier.
+- Four-byte big-endian signature length.
+- ML-DSA-65 digital signature.
+- Original QVAULT2 encrypted container.
+
+The Rust FUSE layer extracts the signature and encrypted data before passing them to the C verification function.
+
+### 4. Cryptographic Testing
+
+Completed the following validation tests:
+
+- ML-KEM-768 key generation.
+- Key encapsulation and decapsulation.
+- Shared-secret agreement.
+- HKDF-SHA256 key derivation.
+- AES-256-GCM encryption and decryption.
+- AES-GCM ciphertext and authentication-tag tampering rejection.
+- ML-DSA-65 signature verification.
+- Signed-container and signature tampering detection.
+
+### 5. FUSE Integration Testing
+
+Performed file creation, encrypted storage, and plaintext recovery tests through the mounted QuantumVault filesystem.
+
+Test mount point:
+
+`/tmp/qvault_mount`
+
+Encrypted backing storage:
+
+`vault_storage/`
+
+Successfully confirmed that a file written through the FUSE mount could be read back with its original plaintext content.
+
+### 6. Digital Signature Tampering Experiment
+
+Conducted a controlled test to verify the system's response to modified signatures.
+
+1. Created a backup of the original signed encrypted container.
+2. Modified a byte in the stored signature.
+3. Attempted to read the file through the FUSE mount.
+4. The read operation returned an Input/Output error (`EIO`).
+5. Restored the original encrypted container.
+6. Compared SHA-256 hashes to confirm successful restoration.
+7. Verified that the original plaintext could be read again.
+
+**Result:** The modified signature was rejected, and normal file access was restored after replacing the original container.
+
+### 7. Build and Compilation Verification
+
+Verified the project using:
+
+```bash
+make
+cargo check
+```
+
+Both build and compilation checks completed successfully.
+
+### 8. Week 4 Progress Summary
+
+The current development phase has achieved the following:
+
+- Cryptographic operations integrated into QuantumVault.
+- ML-DSA-65 digital signature verification integrated with FUSE.
+- Private-key file permissions restricted.
+- Signed-container verification performed before decryption.
+- Cryptographic tampering tests completed.
+- FUSE encrypted file read/write integration validated.
+- Final build and compilation checks passed.
+
+### 9. Next Steps
+
+- Perform additional security and edge-case testing.
+- Improve error handling and recovery mechanisms.
+- Review secure key creation and storage practices.
+- Conduct further testing before considering production deployment.
+
+**Overall Status:** Week 4 core implementation and planned integration testing completed. Additional security auditing and production hardening remain.
 The planned core implementation and integration tests for this development phase are complete. Further security auditing, error-handling improvements, and production hardening remain future work.
 
 ## Disclaimer
