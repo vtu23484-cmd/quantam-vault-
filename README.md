@@ -1095,6 +1095,95 @@ The implementation establishes the foundation for authenticated encrypted file s
 **Project:** QuantumVault – Post-Quantum Secure File Storage System  
 **Implementation Date:** 16 December 2026  
 **Status:** ML-DSA-65 standalone implementation and tests completed.
+# QuantumVault – Day 6: Security Hardening and Integration Testing
 
+## 1. Overview
+
+Today's development focused on improving the security and reliability of the QuantumVault post-quantum secure file storage system. The main activities included private-key permission hardening, ML-DSA-65 digital signature verification, FUSE integration testing, and encrypted-container tamper detection.
+
+## 2. Private-Key Permission Hardening
+
+Improved the protection of cryptographic private keys by restricting file permissions.
+
+| Key file | Permission |
+|---|---|
+| `public.key` | 644 |
+| `secret.key` | 600 |
+| `sign_public.key` | 644 |
+| `sign_secret.key` | 600 |
+
+Private keys are restricted to owner-only access to reduce the risk of unauthorized access.
+
+## 3. ML-DSA-65 Digital Signature Verification
+
+Validated the digital signature verification process using ML-DSA-65.
+
+The system verifies the signature of the encrypted container before allowing decryption. This helps detect unauthorized modifications to stored encrypted data.
+
+The verification process was integrated between the Rust FUSE layer and the C cryptographic engine through FFI.
+
+## 4. Signed Container Format
+
+Implemented and tested the signed-container structure:
+
+- `QVSIG001` – signed-container identifier.
+- Signature length – stored as a 4-byte big-endian integer.
+- ML-DSA-65 signature – protects the encrypted container's integrity and authenticity.
+- QVAULT2 container – contains the encrypted file data.
+
+## 5. FUSE Integration Testing
+
+Tested the QuantumVault filesystem by creating and reading a file through the mounted FUSE directory.
+
+Mount point:
+
+`/tmp/qvault_mount`
+
+Backing storage:
+
+`vault_storage/`
+
+The test confirmed that plaintext written through the mounted filesystem could be stored in encrypted form and successfully recovered during a read operation.
+
+## 6. Signature Tampering Test
+
+Performed a controlled tampering test on a signed encrypted container.
+
+- Created a backup of the original encrypted container.
+- Modified a byte in the digital signature.
+- Attempted to read the corresponding file through FUSE.
+- The read operation failed with an Input/Output error (`EIO`), indicating that signature verification rejected the modified container.
+- Restored the original container from the backup.
+- Compared SHA-256 hashes to confirm that the restored file matched the original.
+- Successfully read the original plaintext after restoration.
+
+## 7. Cryptographic Testing
+
+The following tests were completed successfully:
+
+- ML-KEM-768 key generation and encapsulation/decapsulation.
+- Shared-secret agreement between sender and receiver.
+- HKDF-SHA256 key derivation.
+- AES-256-GCM encryption and decryption.
+- AES-GCM ciphertext and authentication-tag tampering rejection.
+- ML-DSA-65 signature generation and verification.
+- Modified encrypted-container and signature rejection.
+
+## 8. Build Verification
+
+Verified the project build using:
+
+```bash
+make
+cargo check
+```
+
+Both completed successfully.
+
+## 9. Day 6 Outcome
+
+Today's work strengthened QuantumVault's key-file permissions, digital signature verification, and FUSE integration. Controlled tampering tests demonstrated that modified signed containers are rejected before decryption.
+
+The planned core implementation and integration tests for this development phase are complete. Further security auditing, error-handling improvements, and production hardening remain future work.
 
 ## Disclaimer
