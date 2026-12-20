@@ -1130,4 +1130,60 @@ Implemented and tested the signed-container structure:
 - Signature length – stored as a 4-byte big-endian integer.
 - ML-DSA-65 signature – protects the encrypted container's integrity and authenticity.
 - QVAULT2 container – contains the encrypted file data.
+## 5. FUSE Integration Testing
+
+Tested the QuantumVault filesystem by creating and reading a file through the mounted FUSE directory.
+
+Mount point:
+
+`/tmp/qvault_mount`
+
+Backing storage:
+
+`vault_storage/`
+
+The test confirmed that plaintext written through the mounted filesystem could be stored in encrypted form and successfully recovered during a read operation.
+
+## 6. Signature Tampering Test
+
+Performed a controlled tampering test on a signed encrypted container.
+
+- Created a backup of the original encrypted container.
+- Modified a byte in the digital signature.
+- Attempted to read the corresponding file through FUSE.
+- The read operation failed with an Input/Output error (`EIO`), indicating that signature verification rejected the modified container.
+- Restored the original container from the backup.
+- Compared SHA-256 hashes to confirm that the restored file matched the original.
+- Successfully read the original plaintext after restoration.
+
+## 7. Cryptographic Testing
+
+The following tests were completed successfully:
+
+- ML-KEM-768 key generation and encapsulation/decapsulation.
+- Shared-secret agreement between sender and receiver.
+- HKDF-SHA256 key derivation.
+- AES-256-GCM encryption and decryption.
+- AES-GCM ciphertext and authentication-tag tampering rejection.
+- ML-DSA-65 signature generation and verification.
+- Modified encrypted-container and signature rejection.
+
+## 8. Build Verification
+
+Verified the project build using:
+
+```bash
+make
+cargo check
+```
+
+Both completed successfully.
+
+## 9. Day 6 Outcome
+
+Today's work strengthened QuantumVault's key-file permissions, digital signature verification, and FUSE integration. Controlled tampering tests demonstrated that modified signed containers are rejected before decryption.
+
+The planned core implementation and integration tests for this development phase are complete. Further security auditing, error-handling improvements, and production hardening remain future work.
+
+## Disclaimer
 
