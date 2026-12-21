@@ -1318,6 +1318,69 @@ Test cases to validate:
 
 Improve the reliability of QuantumVault when processing invalid or corrupted encrypted data.
 
+
+# QuantumVault – Week 4 Progress
+## Day 7: Error Handling and Input Validation
+
+### 1. Overview
+
+Today's work focused on reviewing and strengthening error handling and input validation in QuantumVault. The objective was to ensure that malformed, incomplete, or corrupted encrypted data is handled safely by the cryptographic engine and Rust-based FUSE filesystem.
+
+### 2. Input Validation
+
+Reviewed validation mechanisms for the following components:
+
+- QVAULT2 encrypted-container header.
+- QVSIG001 signed-container identifier.
+- Signature length and container boundaries.
+- Cryptographic key-file sizes.
+- Empty or incomplete input buffers.
+
+### 3. Signed Container Validation
+
+Reviewed the signed-container parsing process to ensure that:
+
+- Invalid magic identifiers are rejected.
+- Incomplete headers are rejected.
+- Invalid signature lengths are detected.
+- Integer overflow is prevented during container-length calculations.
+- Empty encrypted-container data is rejected.
+
+### 4. Error Handling in C and Rust Integration
+
+Reviewed error propagation between the C cryptographic engine and Rust FUSE implementation.
+
+The verification process ensures that a failed ML-DSA-65 signature check prevents the encrypted container from proceeding to decryption.
+
+FUSE reports an Input/Output error (`EIO`) when signed-container verification fails.
+
+### 5. Security Testing Areas
+
+Reviewed the following negative test scenarios:
+
+- Modified container headers.
+- Truncated encrypted containers.
+- Invalid or missing signatures.
+- Incorrect signature lengths.
+- Invalid cryptographic key files.
+
+### 6. Development Outcome
+
+This work focused on reviewing existing validation mechanisms and identifying areas requiring additional negative testing.
+
+The objective is to improve QuantumVault's reliability when handling corrupted or unexpected encrypted data.
+
+### 7. Next Steps
+
+- Expand automated malformed-input tests.
+- Review memory handling and cleanup.
+- Improve error reporting.
+- Continue key-management security reviews.
+
+### 8. Progress Summary
+
+Today's work concentrated on error handling, signed-container validation, and secure failure handling across the C cryptographic engine and Rust FUSE layer.
+
 ### 5. Next Steps
 
 Continue testing file recovery, malformed containers, and cryptographic error handling.
