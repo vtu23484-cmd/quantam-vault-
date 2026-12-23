@@ -1380,8 +1380,71 @@ The objective is to improve QuantumVault's reliability when handling corrupted o
 ### 8. Progress Summary
 
 Today's work concentrated on error handling, signed-container validation, and secure failure handling across the C cryptographic engine and Rust FUSE layer.
+# QuantumVault – Week 4 Progress
+## Day 8: Cryptographic Key Management and Secure Storage
 
+### 1. Overview
+
+Today's work focused on reviewing cryptographic key management and improving the security of key storage in QuantumVault. The review covered ML-KEM-768 encryption keys, ML-DSA-65 signing keys, private-key permissions, and secure handling of sensitive cryptographic data.
+
+### 2. Key Permission Review
+
+Reviewed the permissions assigned to the cryptographic key files.
+
+| Key File | Permission | Purpose |
+|---|---|---|
+| `public.key` | 644 | ML-KEM public key |
+| `secret.key` | 600 | ML-KEM private key |
+| `sign_public.key` | 644 | ML-DSA public key |
+| `sign_secret.key` | 600 | ML-DSA private key |
+
+Private-key files are restricted to owner-only access.
+
+### 3. Key Generation and Loading Review
+
+Reviewed the key-generation and key-loading functions in the C cryptographic engine.
+
+- ML-KEM-768 key-pair generation.
+- ML-DSA-65 signing key-pair generation.
+- Public and private key file handling.
+- Validation of key-file sizes during cryptographic operations.
+- Error handling when key files cannot be opened or read correctly.
+
+### 4. Sensitive Memory Handling
+
+Reviewed the handling of sensitive cryptographic buffers.
+
+- Secure cleanup of ML-KEM secret-key buffers.
+- Secure cleanup of ML-DSA secret-key buffers.
+- OpenSSL memory cleansing for AES key material.
+- Reviewed cleanup behavior during encryption and decryption failures.
+
+### 5. Git and Key Security
+
+Reviewed the importance of preventing private-key exposure through version control.
+
+- Avoid committing private-key files.
+- Keep generated key material separate from source code.
+- Review repository changes before staging files.
+- Maintain restrictive permissions for secret-key files.
+
+### 6. Security Review Outcome
+
+Today's review focused on key-file permissions, key loading, and sensitive memory handling. These checks help reduce the risk of unauthorized access to cryptographic secrets.
+
+### 7. Future Improvements
+
+- Review secure key creation permissions.
+- Improve key backup and recovery procedures.
+- Perform additional memory-safety testing.
+- Review key rotation and lifecycle management.
+- Conduct further security auditing.
+
+### 8. Progress Summary
+
+Reviewed QuantumVault's ML-KEM-768 and ML-DSA-65 key-management implementation, private-key access permissions, and sensitive memory cleanup practices.
 ### 5. Next Steps
+
 
 Continue testing file recovery, malformed containers, and cryptographic error handling.
 ## Disclaimer
