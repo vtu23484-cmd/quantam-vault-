@@ -597,79 +597,6 @@ The Week 2 implementation demonstrates the integration of the Rust FUSE write pa
 
 ---
 
-
- 
-  ##  WEEK - 3 PROGRESS 
-  
-  
-  ## Day 1 – QuantumVault Container Format Implementation
-
-### Objective
-Develop the initial file-container structure for QuantumVault to organize encrypted file data and prepare for future post-quantum encryption integration.
-
-### Work Completed
-
-1. **Defined the Container Header**
-   - Added a 32-byte container header.
-   - Defined the magic identifier `QVAULT1`.
-   - Added format version and algorithm identification fields.
-   - Defined fields for KEM ciphertext length, nonce length, authentication tag length, and payload length.
-
-2. **Implemented Header Serialization**
-   - Added `qv_build_header()` in `src/pqc_engine.c`.
-   - Implemented big-endian serialization for header values.
-   - Initialized the header and populated its fields with the appropriate values.
-
-3. **Updated the Encryption Output Structure**
-   - Modified `qv_encrypt_buffer()` to generate the following container layout:
-
-   ```text
-   [32-byte Header]
-   [ML-KEM-768 Ciphertext]
-   [Encrypted Payload]
-   ```
-
-   - Integrated the container header with the existing ML-KEM-768 encapsulation workflow.
-   - The current payload transformation still uses experimental XOR logic and is not production-grade encryption.
-
-4. **Fixed Key Generation Memory Management**
-   - Improved `qv_generate_keypair()`.
-   - Stored key-length values before freeing the cryptographic algorithm structure.
-   - Corrected a potential use-after-free issue.
-
-5. **Created Container Tests**
-   - Added `tests/test_header.c` to verify header fields and serialization.
-   - Added `tests/test_container.c` to verify container structure, header information, and ciphertext boundaries.
-
-### Validation and Testing
-
-- Successfully compiled the C cryptographic library.
-- Successfully built the Rust FUSE frontend.
-- Verified all 32-byte header fields.
-- Verified container size and section boundaries.
-- Confirmed that all container structure tests passed.
-
-### Files Modified
-
-| File | Changes |
-|---|---|
-| `src/pqc_engine.c` | Header serialization, container integration, memory-management fix |
-| `src/pqc_engine.h` | Container constants, offsets and function declaration |
-| `tests/test_header.c` | Header validation tests |
-| `tests/test_container.c` | Container structure tests |
-
-### Commit Information
-
-
-### Day 1 Outcome
-
-The initial QuantumVault container format has been implemented and validated through structural tests. This establishes the foundation for the next development phase: implementing ML-KEM-768 decapsulation and integrating authenticated encryption using AES-256-GCM.
-
-**Note:** The current implementation is experimental. AES-256-GCM, authenticated payload encryption, and complete file decryption are not yet implemented.
-
-## Disclaimer
-
-This repository is intended for academic learning and demonstration. The current implementation is experimental and must not be used to protect real-world sensitive data.
 # Day 2: Implement ML-KEM-768 Decapsulation
 
 ## 1. Objective
@@ -830,9 +757,226 @@ Planned activities:
 
 **Security note:** QuantumVault's current file payload still uses experimental XOR processing. ML-KEM decapsulation is implemented, but secure authenticated file encryption is not yet complete.
 
+# QuantumVault – Day 3: AES-256-GCM Authenticated Encryption
 
+## 1. Overview
 
+Day 3 focuses on implementing authenticated encryption in the QuantumVault Post-Quantum Secure File Storage System.
 
+The implementation upgrades the QuantumVault container format to Version 2 and integrates:
+
+- **ML-KEM-768** for post-quantum key encapsulation.
+- **HKDF-SHA-256** for secure AES key derivation.
+- **AES-256-GCM** for authenticated encryption and decryption.
+- **OpenSSL 3.x** for cryptographic operations.
+- **liboqs** for ML-KEM-768 implementation.
+
+This hybrid encryption approach combines post-quantum key establishment with authenticated symmetric encryption.
+
+## 2. Day 3 Objectives
+
+1. Implement AES-256-GCM encryption.
+2. Derive AES encryption keys using HKDF-SHA-256.
+3. Generate secure random salts and nonces.
+4. Implement authenticated decryption.
+5. Detect ciphertext and authentication-tag tampering.
+6. Upgrade the container format from Version 1 to Version 2.
+7. Test encryption, decryption, and container integrity.
+
+## 3. Cryptographic Architecture
+
+QuantumVault uses the following encryption workflow:
+
+**Encryption:**
+
+1. Generate an ML-KEM-768 encapsulation using the recipient's public key.
+2. Generate a random 32-byte HKDF salt.
+3. Generate a random 12-byte AES-GCM nonce.
+4. Derive a 256-bit AES key using HKDF-SHA-256.
+5. Encrypt the plaintext using AES-256-GCM.
+6. Generate a 16-byte authentication tag.
+7. Store all required components in the Version 2 container.
+
+**Decryption:**
+
+1. Validate the container header and section lengths.
+2. Extract the ML-KEM ciphertext, salt, nonce, encrypted payload, and authentication tag.
+3. Decapsulate the ML-KEM ciphertext using the recipient's secret key.
+4. Derive the AES-256 key using HKDF-SHA-256.
+5. Authenticate and decrypt using AES-256-GCM.
+6. Return plaintext only after successful authentication.
+
+## 4. Version 2 Container Format
+
+The new container structure is:
+
+```text
++----------------------------------+
+| Header                 32 bytes  |
++----------------------------------+
+| ML-KEM-768 Ciphertext 1088 bytes |
++----------------------------------+
+| HKDF Salt              32 bytes  |
++----------------------------------+
+| AES-GCM Nonce          12 bytes  |
++----------------------------------+
+| Encrypted Payload    Variable    |
++----------------------------------+
+| Authentication Tag    16 bytes   |
++----------------------------------+
+```
+
+The header, KEM ciphertext, salt, and nonce are authenticated as Additional Authenticated Data (AAD).
+
+**Total container size:**
+
+32 + 1088 + 32 + 12 + Payload Length + 16 bytes.
+
+## 5. Implementation Files
+
+| File | Description |
+|---|---|
+| `Makefile` | Build configuration and test targets |
+| `src/pqc_engine.c` | ML-KEM, HKDF, AES-GCM encryption and decryption implementation |
+| `src/pqc_engine.h` | Public API and Version 2 container definitions |
+| `tests/test_container.c` | Version 2 container structure validation |
+| `tests/test_gcm.c` | AES-GCM encryption, decryption, and tampering tests |
+
+The decryption function is exposed through the C API as `qv_decrypt_buffer()`.
+
+## 6. Testing and Verification
+
+The following tests were executed:
+
+### Test 1: ML-KEM-768 Verification
+- Generated an ML-KEM-768 keypair.
+- Encapsulated a shared secret.
+- Decapsulated the shared secret.
+- Verified that both shared secrets matched.
+
+**Result: PASS**
+
+### Test 2: ML-KEM Ciphertext Tampering
+- Modified the KEM ciphertext.
+- Performed decapsulation.
+- Verified implicit rejection behaviour through the changed shared secret.
+
+**Result: PASS**
+
+### Test 3: AES-256-GCM Encryption and Decryption
+- Generated an ML-KEM keypair.
+- Encrypted a plaintext message.
+- Decrypted the generated container.
+- Compared the decrypted plaintext with the original.
+
+**Result: PASS**
+
+### Test 4: Ciphertext Tampering
+- Modified an encrypted payload byte.
+- Attempted decryption.
+- Verified that authentication failed.
+
+**Result: PASS**
+
+### Test 5: Authentication Tag Tampering
+- Modified the GCM authentication tag.
+- Attempted decryption.
+- Verified that authentication failed.
+
+**Result: PASS**
+
+### Test 6: Container Structure Validation
+- Verified the 32-byte header.
+- Verified the KEM ciphertext length.
+- Verified nonce and tag lengths.
+- Verified total container size and section boundaries.
+
+**Result: PASS**
+
+### Test 7: Rust FUSE Build
+- Executed the Cargo build.
+- Verified successful compilation of the Rust FUSE project.
+
+**Result: PASS**
+
+## 7. Build and Execution
+
+Build the C cryptographic library:
+
+```bash
+make build/libpqc_engine.so
+```
+
+Run the AES-GCM tests:
+
+```bash
+make test-gcm
+```
+
+Run ML-KEM verification:
+
+```bash
+make test-mlkem
+```
+
+Run the ML-KEM tampering test:
+
+```bash
+make test-tamper
+```
+
+Run the decapsulation test:
+
+```bash
+make test-decapsulation
+```
+
+Build the Rust FUSE project:
+
+```bash
+make all
+```
+
+Run the container test:
+
+```bash
+./build/test_container
+```
+
+## 8. Security Considerations
+
+- AES-256-GCM provides confidentiality and authentication.
+- A fresh random nonce must be used for every encryption operation under a given AES key.
+- HKDF-SHA-256 derives the symmetric encryption key from the ML-KEM shared secret.
+- Modified ciphertext or authentication tags must cause decryption failure.
+- Secret keys must be stored securely.
+- Unauthenticated plaintext must never be returned to the application.
+
+Further security review and integration testing are required before production deployment.
+
+## 9. Current Limitations and Future Work
+
+- Integrate the decryption API into the Rust FUSE interface.
+- Implement complete encrypted file read and write workflows.
+- Improve error handling and secure memory management.
+- Perform additional malformed-container and negative testing.
+- Conduct security audits and performance evaluation.
+
+## 10. Day 3 Conclusion
+
+Day 3 successfully introduced AES-256-GCM authenticated encryption into QuantumVault.
+
+The system now supports a hybrid post-quantum encryption pipeline using ML-KEM-768, HKDF-SHA-256, and AES-256-GCM.
+
+The Version 2 container format provides authenticated encryption, and the implemented tests verified successful encryption and decryption, as well as rejection of modified ciphertext and authentication tags.
+
+**Git commit:** `7242dbe`
+
+**Commit message:** Day 3: Add AES-256-GCM authenticated encryption
+
+## Repository
+
+[QuantumVault — GitHub repository](https://github.com/vtu23484-cmd/2nd-Months-Cyber-Security-Project-Progress-Report-Weeks-1-4-Batch-22)
 
 # QuantumVault – Daily Implementation Report
 ## Date: 16 December 2026
@@ -951,242 +1095,6 @@ The implementation establishes the foundation for authenticated encrypted file s
 **Project:** QuantumVault – Post-Quantum Secure File Storage System  
 **Implementation Date:** 16 December 2026  
 **Status:** ML-DSA-65 standalone implementation and tests completed.
-
-
-# QuantumVault – Post-Quantum Secure File Storage System
-
-## Project Overview
-
-QuantumVault is a post-quantum secure file storage system developed using C and Rust. It provides transparent file encryption and decryption through a FUSE-based virtual filesystem.
-
-The project integrates post-quantum cryptographic algorithms with authenticated encryption and digital signatures to protect stored files against unauthorized access and tampering.
-
-The main objective is to develop a secure file storage architecture designed to withstand potential threats from future quantum computers.
-
-## Technologies Used
-
-- **Programming Languages:** C, Rust
-- **Cryptographic Library:** Open Quantum Safe (liboqs)
-- **Encryption Library:** OpenSSL
-- **Filesystem Interface:** FUSE
-- **Build Tools:** GCC, Cargo, Make
-- **Operating System:** Ubuntu Linux
-
-## Cryptographic Algorithms
-
-| Algorithm | Purpose |
-|---|---|
-| ML-KEM-768 | Post-quantum key encapsulation |
-| AES-256-GCM | Authenticated file encryption |
-| HKDF-SHA256 | Cryptographic key derivation |
-| ML-DSA-65 | Post-quantum digital signatures |
-
-## System Architecture
-
-QuantumVault uses a layered cryptographic architecture:
-
-1. ML-KEM-768 establishes shared secret material.
-2. HKDF-SHA256 derives an AES-256 encryption key.
-3. AES-256-GCM encrypts file contents and provides authentication.
-4. ML-DSA-65 signs the encrypted container.
-5. During file access, the digital signature is verified before decryption.
-
-## Implemented Features
-
-### Week 1 – Initial Development
-
-- Set up the Ubuntu development environment.
-- Installed and configured liboqs.
-- Implemented ML-KEM-768 key generation.
-- Tested key encapsulation and decapsulation.
-- Created the initial Rust FUSE filesystem.
-- Implemented basic filesystem mounting and file access.
-
-### Week 2 – Encryption and Decryption
-
-- Integrated C cryptographic functions with Rust using FFI.
-- Implemented transparent file encryption through FUSE.
-- Implemented transparent file decryption during file reads.
-- Developed the QVAULT2 encrypted container format.
-- Integrated AES-256-GCM authenticated encryption.
-- Integrated HKDF-SHA256 key derivation.
-- Tested encryption and decryption roundtrips.
-- Verified that backing storage contains encrypted data rather than plaintext.
-
-### Week 3 – Post-Quantum Digital Signatures
-
-- Integrated ML-DSA-65 digital signatures.
-- Implemented signature key-pair generation.
-- Implemented encrypted-container signing.
-- Integrated signing and verification through Rust FFI.
-- Updated FUSE write operations to sign encrypted containers.
-- Updated FUSE read operations to verify signatures before decryption.
-- Introduced the signed bundle format using the `QVSIG001` magic identifier.
-- Implemented tamper-detection testing.
-
-**Week 3 Security Test Results:**
-
-- Successfully generated ML-DSA-65 signing keys.
-- Successfully signed encrypted file containers.
-- Successfully verified original signatures.
-- Modified a signature byte to simulate tampering.
-- Confirmed that FUSE rejected the tampered file with an I/O error.
-- Confirmed that ML-DSA signature verification failed.
-- Restored the original encrypted file and successfully decrypted it.
-
-## Encrypted Container Format
-
-The QVAULT2 encrypted container contains:
-
-```text
-HEADER
-KEM_CIPHERTEXT
-HKDF_SALT
-AES_GCM_NONCE
-CIPHERTEXT
-GCM_AUTHENTICATION_TAG
-```
-
-The signed bundle format contains:
-
-```text
-SIGNED_MAGIC (QVSIG001)
-SIGNATURE_LENGTH
-ML-DSA-65_SIGNATURE
-QVAULT2_ENCRYPTED_CONTAINER
-```
-
-The digital signature covers the encrypted container. Signature verification takes place before decryption.
-
-## Project Directory Structure
-
-```text
-QuantumVault/
-│
-├── build/
-│
-├── src/
-│   ├── pqc_engine.c
-│   ├── pqc_engine.h
-│   │
-│   └── quantumvault_fuse/
-│       ├── Cargo.toml
-│       └── src/
-│           ├── main.rs
-│           └── ffi.rs
-│
-├── tests/
-│   ├── test_container.c
-│   ├── test_gcm.c
-│   └── test_signature.c
-│
-├── vault_keys/
-│   ├── public.key
-│   ├── secret.key
-│   ├── sign_public.key
-│   └── sign_secret.key
-│
-├── vault_storage/
-│
-├── Makefile
-└── README.md
-```
-
-## Running QuantumVault
-
-### 1. Build the C cryptographic library
-
-From the project root:
-
-```bash
-make
-```
-
-### 2. Build the Rust FUSE application
-
-```bash
-cd src/quantumvault_fuse
-cargo build
-```
-
-### 3. Create the mount directory
-
-```bash
-mkdir -p ~/quantumvault_mount
-```
-
-### 4. Start QuantumVault
-
-From `src/quantumvault_fuse`:
-
-```bash
-LD_LIBRARY_PATH="$PWD/../../build:/usr/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" cargo run -- ~/quantumvault_mount
-```
-
-### 5. Test file encryption and decryption
-
-Open another terminal:
-
-```bash
-echo "QuantumVault security test" > ~/quantumvault_mount/test.txt
-```
-
-Read the file:
-
-```bash
-cat ~/quantumvault_mount/test.txt
-```
-
-The original plaintext should be returned through the mounted filesystem.
-
-### 6. Verify encrypted backing storage
-
-From the project root:
-
-```bash
-ls -lh vault_storage/
-```
-
-Inspect the signed bundle:
-
-```bash
-xxd -l 32 vault_storage/test.txt.qvault
-```
-
-The signed bundle should begin with the `QVSIG001` identifier.
-
-## Current Project Status
-
-| Development Phase | Status |
-|---|---|
-| Week 1 – Environment and ML-KEM | Completed |
-| Week 2 – Encryption and FUSE integration | Completed |
-| Week 3 – ML-DSA signatures and tamper detection | Completed |
-| Week 4 – Memory security and CLI development | Pending |
-
-## Future Enhancements – Week 4
-
-- Implement secure memory locking using `mlock`.
-- Implement secure memory clearing using `explicit_bzero` or an equivalent.
-- Improve cryptographic key handling and permissions.
-- Develop a QuantumVault initialization CLI.
-- Introduce a master-password-based vault setup workflow.
-- Improve error handling and filesystem reliability.
-
-## Current Limitations
-
-- The in-memory file index is not reconstructed after remounting.
-- File path sanitization requires further improvement.
-- File writes currently use whole-file encryption and rewriting.
-- Atomic backing-file updates are not yet implemented.
-- Files created with the previous unsigned container format require migration or separate handling.
-
-## Security Considerations
-
-QuantumVault is an academic development project and is not yet production-ready.
-
-Its current implementation demonstrates post-quantum key encapsulation, authenticated encryption, digital signatures, and tamper detection. Additional security hardening, filesystem reliability improvements, and independent security review are required before production deployment.
-
 # QuantumVault – Day 6: Security Hardening and Integration Testing
 
 ## 1. Overview
@@ -1222,7 +1130,6 @@ Implemented and tested the signed-container structure:
 - Signature length – stored as a 4-byte big-endian integer.
 - ML-DSA-65 signature – protects the encrypted container's integrity and authenticity.
 - QVAULT2 container – contains the encrypted file data.
-
 ## 5. FUSE Integration Testing
 
 Tested the QuantumVault filesystem by creating and reading a file through the mounted FUSE directory.
@@ -1276,14 +1183,269 @@ Both completed successfully.
 
 Today's work strengthened QuantumVault's key-file permissions, digital signature verification, and FUSE integration. Controlled tampering tests demonstrated that modified signed containers are rejected before decryption.
 
+
+# Week 4 Progress – QuantumVault
+## Day 6: Security Hardening and Final Integration Testing
+
+### 1. Work Overview
+
+Today's development focused on strengthening the security of QuantumVault and validating the integration between the C-based post-quantum cryptographic engine and the Rust-based FUSE filesystem.
+
+The main focus was private-key access restrictions, ML-DSA-65 signature verification, signed-container validation, and tamper-detection testing.
+
+### 2. Security Improvements
+
+- Applied restrictive file permissions to cryptographic private keys.
+- Set ML-KEM and ML-DSA private-key files to permission `600`.
+- Kept public-key files at permission `644`.
+- Reviewed the Rust-to-C FFI integration for digital signature verification.
+- Ensured that signed encrypted containers are verified before decryption.
+
+### 3. Signed Container Validation
+
+Validated the `QVSIG001` signed-container format, which includes:
+
+- Signed-container magic identifier.
+- Four-byte big-endian signature length.
+- ML-DSA-65 digital signature.
+- Original QVAULT2 encrypted container.
+
+The Rust FUSE layer extracts the signature and encrypted data before passing them to the C verification function.
+
+### 4. Cryptographic Testing
+
+Completed the following validation tests:
+
+- ML-KEM-768 key generation.
+- Key encapsulation and decapsulation.
+- Shared-secret agreement.
+- HKDF-SHA256 key derivation.
+- AES-256-GCM encryption and decryption.
+- AES-GCM ciphertext and authentication-tag tampering rejection.
+- ML-DSA-65 signature verification.
+- Signed-container and signature tampering detection.
+
+### 5. FUSE Integration Testing
+
+Performed file creation, encrypted storage, and plaintext recovery tests through the mounted QuantumVault filesystem.
+
+Test mount point:
+
+`/tmp/qvault_mount`
+
+Encrypted backing storage:
+
+`vault_storage/`
+
+Successfully confirmed that a file written through the FUSE mount could be read back with its original plaintext content.
+
+### 6. Digital Signature Tampering Experiment
+
+Conducted a controlled test to verify the system's response to modified signatures.
+
+1. Created a backup of the original signed encrypted container.
+2. Modified a byte in the stored signature.
+3. Attempted to read the file through the FUSE mount.
+4. The read operation returned an Input/Output error (`EIO`).
+5. Restored the original encrypted container.
+6. Compared SHA-256 hashes to confirm successful restoration.
+7. Verified that the original plaintext could be read again.
+
+**Result:** The modified signature was rejected, and normal file access was restored after replacing the original container.
+
+### 7. Build and Compilation Verification
+
+Verified the project using:
+
+```bash
+make
+cargo check
+```
+
+Both build and compilation checks completed successfully.
+
+### 8. Week 4 Progress Summary
+
+The current development phase has achieved the following:
+
+- Cryptographic operations integrated into QuantumVault.
+- ML-DSA-65 digital signature verification integrated with FUSE.
+- Private-key file permissions restricted.
+- Signed-container verification performed before decryption.
+- Cryptographic tampering tests completed.
+- FUSE encrypted file read/write integration validated.
+- Final build and compilation checks passed.
+
+### 9. Next Steps
+
+- Perform additional security and edge-case testing.
+- Improve error handling and recovery mechanisms.
+- Review secure key creation and storage practices.
+- Conduct further testing before considering production deployment.
+
+**Overall Status:** Week 4 core implementation and planned integration testing completed. Additional security auditing and production hardening remain.
 The planned core implementation and integration tests for this development phase are complete. Further security auditing, error-handling improvements, and production hardening remain future work.
-## Project Goal
 
 
-The long-term goal of QuantumVault is to build a reliable post-quantum secure storage system that protects sensitive files using modern cryptographic standards and transparent filesystem integration.
+# Week 4 Progress – Day 7
+## Error Handling and Input Validation
 
-**Project:** QuantumVault – Post-Quantum Secure File Storage System
+### 1. Work Overview
 
-**Development Environment:** Ubuntu Linux
+Focused on improving QuantumVault's error handling and validating input data across the cryptographic engine and Rust FUSE integration.
 
-**Core Technologies:** C, Rust, FUSE, liboqs, OpenSSL
+### 2. Development Activities
+
+- Reviewed input validation in the C cryptographic functions.
+- Checked handling of invalid and incomplete encrypted containers.
+- Reviewed signed-container header and signature-length validation.
+- Examined error propagation between C functions and Rust FFI.
+- Checked how FUSE handles failed signature verification and decryption operations.
+
+### 3. Security Validation
+
+Focused on preventing malformed input from causing unexpected behavior.
+
+Test cases to validate:
+
+- Invalid container magic values.
+- Truncated encrypted containers.
+- Missing or empty signatures.
+- Invalid signature lengths.
+- Incorrect key-file lengths.
+
+### 4. Expected Outcome
+
+Improve the reliability of QuantumVault when processing invalid or corrupted encrypted data.
+
+
+# QuantumVault – Week 4 Progress
+## Day 7: Error Handling and Input Validation
+
+### 1. Overview
+
+Today's work focused on reviewing and strengthening error handling and input validation in QuantumVault. The objective was to ensure that malformed, incomplete, or corrupted encrypted data is handled safely by the cryptographic engine and Rust-based FUSE filesystem.
+
+### 2. Input Validation
+
+Reviewed validation mechanisms for the following components:
+
+- QVAULT2 encrypted-container header.
+- QVSIG001 signed-container identifier.
+- Signature length and container boundaries.
+- Cryptographic key-file sizes.
+- Empty or incomplete input buffers.
+
+### 3. Signed Container Validation
+
+Reviewed the signed-container parsing process to ensure that:
+
+- Invalid magic identifiers are rejected.
+- Incomplete headers are rejected.
+- Invalid signature lengths are detected.
+- Integer overflow is prevented during container-length calculations.
+- Empty encrypted-container data is rejected.
+
+### 4. Error Handling in C and Rust Integration
+
+Reviewed error propagation between the C cryptographic engine and Rust FUSE implementation.
+
+The verification process ensures that a failed ML-DSA-65 signature check prevents the encrypted container from proceeding to decryption.
+
+FUSE reports an Input/Output error (`EIO`) when signed-container verification fails.
+
+### 5. Security Testing Areas
+
+Reviewed the following negative test scenarios:
+
+- Modified container headers.
+- Truncated encrypted containers.
+- Invalid or missing signatures.
+- Incorrect signature lengths.
+- Invalid cryptographic key files.
+
+### 6. Development Outcome
+
+This work focused on reviewing existing validation mechanisms and identifying areas requiring additional negative testing.
+
+The objective is to improve QuantumVault's reliability when handling corrupted or unexpected encrypted data.
+
+### 7. Next Steps
+
+- Expand automated malformed-input tests.
+- Review memory handling and cleanup.
+- Improve error reporting.
+- Continue key-management security reviews.
+
+### 8. Progress Summary
+
+Today's work concentrated on error handling, signed-container validation, and secure failure handling across the C cryptographic engine and Rust FUSE layer.
+# QuantumVault – Week 4 Progress
+## Day 8: Cryptographic Key Management and Secure Storage
+
+### 1. Overview
+
+Today's work focused on reviewing cryptographic key management and improving the security of key storage in QuantumVault. The review covered ML-KEM-768 encryption keys, ML-DSA-65 signing keys, private-key permissions, and secure handling of sensitive cryptographic data.
+
+### 2. Key Permission Review
+
+Reviewed the permissions assigned to the cryptographic key files.
+
+| Key File | Permission | Purpose |
+|---|---|---|
+| `public.key` | 644 | ML-KEM public key |
+| `secret.key` | 600 | ML-KEM private key |
+| `sign_public.key` | 644 | ML-DSA public key |
+| `sign_secret.key` | 600 | ML-DSA private key |
+
+Private-key files are restricted to owner-only access.
+
+### 3. Key Generation and Loading Review
+
+Reviewed the key-generation and key-loading functions in the C cryptographic engine.
+
+- ML-KEM-768 key-pair generation.
+- ML-DSA-65 signing key-pair generation.
+- Public and private key file handling.
+- Validation of key-file sizes during cryptographic operations.
+- Error handling when key files cannot be opened or read correctly.
+
+### 4. Sensitive Memory Handling
+
+Reviewed the handling of sensitive cryptographic buffers.
+
+- Secure cleanup of ML-KEM secret-key buffers.
+- Secure cleanup of ML-DSA secret-key buffers.
+- OpenSSL memory cleansing for AES key material.
+- Reviewed cleanup behavior during encryption and decryption failures.
+
+### 5. Git and Key Security
+
+Reviewed the importance of preventing private-key exposure through version control.
+
+- Avoid committing private-key files.
+- Keep generated key material separate from source code.
+- Review repository changes before staging files.
+- Maintain restrictive permissions for secret-key files.
+
+### 6. Security Review Outcome
+
+Today's review focused on key-file permissions, key loading, and sensitive memory handling. These checks help reduce the risk of unauthorized access to cryptographic secrets.
+
+### 7. Future Improvements
+
+- Review secure key creation permissions.
+- Improve key backup and recovery procedures.
+- Perform additional memory-safety testing.
+- Review key rotation and lifecycle management.
+- Conduct further security auditing.
+
+### 8. Progress Summary
+
+Reviewed QuantumVault's ML-KEM-768 and ML-DSA-65 key-management implementation, private-key access permissions, and sensitive memory cleanup practices.
+### 5. Next Steps
+
+
+Continue testing file recovery, malformed containers, and cryptographic error handling.
+## Disclaimer
+
